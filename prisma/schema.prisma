@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+
+model Job {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(255)
+  budget      Int
+  description String?
+  createdAt   DateTime  @default(now())
+  status      JobStatus @default(OPEN)
+
+  clientId Int?
+  client   User? @relation(fields: [clientId], references: [id])
+
+  applications Application[]
+
+  @@index([budget])
+  @@index([clientId])
+  @@map("jobs")
+}
+
+enum JobStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Application {
+  id           Int               @id @default(autoincrement())
+  jobId        Int
+  freelancerId Int
+  proposal     String
+  status       ApplicationStatus @default(PENDING)
+  createdAt    DateTime          @default(now())
+
+  job Job @relation(fields: [jobId], references: [id])
+
+  freelancer User @relation(fields: [freelancerId], references: [id])
+
+  @@unique([jobId, freelancerId])
+  @@index([freelancerId])
+  @@map("applications")
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(100)
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  jobs         Job[]
+  applications Application[]
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    Int
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
