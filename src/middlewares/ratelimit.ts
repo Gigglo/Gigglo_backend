@@ -1,11 +1,31 @@
 import { Request, Response, NextFunction } from "express";
 import { fixedWindow } from "../ratelimit/fixedWindow";
+import { slidingWindow } from "../ratelimit/slidingWindow";
+import { tokenBucket } from "../ratelimit/tokenbucket";
+
+
+const strategies = {
+    fixed: fixedWindow,
+    sliding: slidingWindow,
+    token: tokenBucket
+};
+
+type Strategy = keyof typeof strategies;
 
 export function rateLimit(
     namespace: string,
     limit: number,
-    windowSeconds: number
+    windowSeconds: number,
+    strategy: Strategy = "fixed"
 ) {
+    if (
+    !Number.isSafeInteger(limit) || limit < 1 ||
+    !Number.isSafeInteger(windowSeconds) ||
+    windowSeconds < 1
+    ) {
+        throw new Error("Invalid rate limit configuration");
+    }
+
     return async (
         req: Request,
         res: Response,
@@ -15,13 +35,11 @@ export function rateLimit(
             ? `user:${req.user.id}`
             : `ip:${req.ip}`;
 
-        const key = `gigglo:rl:${namespace}:${identity}`;
+        const key = `gigglo:rl:${strategy}:${namespace}:${identity}`;
 
         try {
-            const result = await fixedWindow(
-                key,
-                limit,
-                windowSeconds
+            const result = await strategies[strategy](
+                key, limit, windowSeconds
             );
 
             res.setHeader("X-RateLimit-Limit", limit);

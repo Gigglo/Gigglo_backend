@@ -6,6 +6,7 @@ import { verifyPassword } from "../utils/authUtlis";
 import { generateAccessToken } from "../utils/JWTutil";
 import * as SessionRepository from "../repositories/session";
 import { generateRefreshToken, hashToken } from "../utils/token";
+import { enqueueWelcomeEmail } from "../queue/emailqueue";
 
 
 
@@ -38,9 +39,11 @@ export async function register(name:string, email:string, password:string){
     //create password hash 
     const passwordHash = await hashPassword(password);
 
+    let user;
+
     //try and catch the create user from user repo
     try {
-        return await UserRepository.create(name,email,passwordHash)
+        user = await UserRepository.create(name, email, passwordHash);
     } catch (error) {
         if (
             error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -51,6 +54,18 @@ export async function register(name:string, email:string, password:string){
 
         throw error;
     }
+
+    try {
+        await enqueueWelcomeEmail({
+            userId: user.id,
+            email: user.email,
+            name: user.name
+        });
+    } catch (err) {
+        console.warn("Failed to enqueue welcome email:", err);
+    }
+
+    return user;
 }
 
 export async function login(email:string, password:string){
