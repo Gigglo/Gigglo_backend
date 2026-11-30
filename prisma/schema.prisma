@@ -68,9 +68,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  jobs         Job[]
-  applications Application[]
-  sessions     Session[]
+  jobs          Job[]
+  applications  Application[]
+  sessions      Session[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -88,4 +89,41 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model ProcessedJob {
+  jobKey      String   @id
+  processedAt DateTime @default(now())
+
+  @@map("processed_jobs")
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  isRead    Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, id])
+  @@map("notifications")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
+  attempts    Int       @default(0)
+  lastError   String?
+  nextRetryAt DateTime  @default(now())
+
+  @@index([publishedAt, nextRetryAt])
+  @@map("outbox_events")
 }

@@ -7,6 +7,7 @@ import { generateAccessToken } from "../utils/JWTutil";
 import * as SessionRepository from "../repositories/session";
 import { generateRefreshToken, hashToken } from "../utils/token";
 import { enqueueWelcomeEmail } from "../queue/emailqueue";
+import { enqueueWelcomeNotification } from "../queue/notificationqueue";
 
 
 
@@ -43,7 +44,7 @@ export async function register(name:string, email:string, password:string){
 
     //try and catch the create user from user repo
     try {
-        user = await UserRepository.create(name, email, passwordHash);
+        user = await UserRepository.createWithOutbox(name, email, passwordHash);
     } catch (error) {
         if (
             error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -56,13 +57,9 @@ export async function register(name:string, email:string, password:string){
     }
 
     try {
-        await enqueueWelcomeEmail({
-            userId: user.id,
-            email: user.email,
-            name: user.name
-        });
+        await enqueueWelcomeNotification(user.id);
     } catch (err) {
-        console.warn("Failed to enqueue welcome email:", err);
+        console.warn("Failed to enqueue welcome notification:", err);
     }
 
     return user;

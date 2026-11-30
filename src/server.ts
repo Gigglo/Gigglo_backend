@@ -5,8 +5,11 @@ import jobrouter from "./routes/routes";
 import { AppError } from "./utils/apperror";
 import { env } from "./config/env";
 import authRouter from "./routes/authRoutes";
+import notificationRouter from "./routes/notification";
 import cookieParser from "cookie-parser";
 import "./config/redis";
+import { createServer } from "node:http";
+import { initializeSocket } from "./config/socket";
 
 
 import * as JobRepository from "./repositories/repositorie";
@@ -14,6 +17,7 @@ import * as JobRepository from "./repositories/repositorie";
 
 
 const app = express();
+const server = createServer(app);
 
 
 
@@ -46,6 +50,9 @@ app.get("/health", (req, res) => {
 // Job routes
 app.use("/api/jobs", jobrouter);
 
+// Notification routes
+app.use("/api/notifications", notificationRouter);
+
 app.use((req, res, next) => {
     next(new AppError("Route not found", 404));
 });
@@ -54,6 +61,17 @@ app.use((req, res, next) => {
 app.use(errorhandler);
 
 // Start server
-app.listen(env.PORT, () => {
-    console.log(`Server running on port ${env.PORT}`);
+async function start() {
+    await initializeSocket(server);
+
+    server.listen(env.PORT, () => {
+        console.log(
+            `Server running on ${env.PORT}`
+        );
+    });
+}
+
+start().catch(error => {
+    console.error("Server startup failed:", error);
+    process.exit(1);
 });

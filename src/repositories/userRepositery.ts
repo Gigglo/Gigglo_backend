@@ -49,3 +49,37 @@ export async function revokeByTokenHash(tokenHash: string) {
         }
     });
 }
+
+export async function createWithOutbox(
+    name: string,
+    email: string,
+    passwordHash: string
+) {
+    return prisma.$transaction(async tx => {
+
+        const user = await tx.user.create({
+            data: {
+                name,
+                email,
+                passwordHash
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                createdAt: true
+            }
+        });
+
+        await tx.outboxEvent.create({
+            data: {
+                type: "USER_REGISTERED",
+                payload: {
+                    userId: user.id
+                }
+            }
+        });
+
+        return user;
+    });
+}
