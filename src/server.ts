@@ -10,9 +10,15 @@ import cookieParser from "cookie-parser";
 import "./config/redis";
 import { createServer } from "node:http";
 import { initializeSocket } from "./config/socket";
+import healthRouter from "./routes/health.routes";
+
+
 
 
 import * as JobRepository from "./repositories/repositorie";
+import { drainMiddleware } from "./middlewares/drain";
+import { instanceMiddleware } from "./middlewares/instance";
+import { concurrencyLimit } from "./middlewares/concurrency";
 
 
 
@@ -20,6 +26,10 @@ const app = express();
 const server = createServer(app);
 
 
+app.use("/health", healthRouter);
+app.use(drainMiddleware);
+app.use(instanceMiddleware);
+app.use(concurrencyLimit(200));
 
 export async function claimjob(id: number) {
     const claimed = await JobRepository.claimJob(id);

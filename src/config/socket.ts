@@ -25,9 +25,12 @@ let io: Server | undefined;
 
 export async function initializeSocket(server: HttpServer) {
     io = new Server(server, {
+        transports: ["websocket"],
+
         cors: {
             origin: "http://localhost:5173"
         },
+
         maxHttpBufferSize: 64 * 1024
     });
 
